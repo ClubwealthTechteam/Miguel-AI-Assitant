@@ -532,7 +532,7 @@
         await wait(250);
         await type($('[data-bind="decision"]', firstFlow()), 'Contact found in Keap?');
         const yes = $('[data-flow="current"] .task:first-child .branch-yes .node', form);
-        await fillNode(yes, 'Slack #half-day-registration-forms', 'Reply in Tara\'s thread with the Stat Sheet summary (attended, CWSocial25, opt-ins)');
+        await fillNode(yes, 'Slack #half-day-registration-forms', 'Reply in Tara\'s thread with the Stat Sheet summary (attended, CWSocial27, opt-ins)');
       } },
     { target: () => $('[data-add="task"][data-flow="current"]', form), title: 'Next task',
       text: 'Click <b>+ Add another task</b> to start the map for your next task, until all your tasks are mapped.' },
