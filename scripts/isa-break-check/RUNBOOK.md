@@ -80,7 +80,8 @@ exists for TODAY, so read it during the run. The call-log count stays in the pri
      key `"_all_new_in_window"` (python). Used only to flag sign-ups on stops the huddle leaves out.
    - `list_owners` with kind "isa" → `data/DAY/cwu_owners.json` exactly as returned (owner id → main code; the
      report matches it to the roster's PromoCode).
-   If the connector fails, do not post partial numbers; end with a note saying what failed.
+   If the Club Wealth Reports connector is not available or fails, leave cwu.json out: the report then posts the
+   calls and says sign-ups are not included today (never fall back to Eventbrite numbers).
 5. (removed: the old Eventbrite 'EB Cache' step)
 6. `python3 isa_slack_report.py DAY` and check it (the footer must say "ProspectBoss Calls Used").
 7. `python3 wait_until.py 15:30` until READY. Then check `conversations.history` for C0AJSBDT9AA since 12:00 PM PT

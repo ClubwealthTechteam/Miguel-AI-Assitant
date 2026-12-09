@@ -79,7 +79,8 @@ def build(day):
     # (learning.clubwealth.com), not Eventbrite. cwu.json = Club Wealth Reports get_huddle_v2(date=DAY+1,
     # window="day", mode="live"): new sign-ups since DAY's 5 AM PT cut, per code owner. cwu_owners.json =
     # list_owners(kind="isa") gives each owner's main code, matched to the roster's PromoCode.
-    cwu = json.load(open(d / "cwu.json"))
+    have_cwu = (d / "cwu.json").exists()   # missing = CWU connector not available on the routine
+    cwu = json.load(open(d / "cwu.json")) if have_cwu else {}
     blocks = cwu.get("blocks", cwu)
     own = json.load(open(d / "cwu_owners.json")) if (d / "cwu_owners.json").exists() else {}
     code_of = {o["id"]: (o.get("main_code") or "").lower() for o in own.get("owners", [])}
@@ -137,6 +138,10 @@ def build(day):
         lines.append("_Pond time not assigned to anyone: " + ", ".join(f"{p} ({n:,} calls)" for p, n, _ in sorted(unassigned)) + "_")
     if mv:
         lines.append("_Pond moves today: " + "; ".join(f"{n} {f} → {t2} at {t.astimezone(moves.PT):%-I:%M %p} PT" for n, f, t2, t in mv) + " (calls split by time)_")
+    if not have_cwu:
+        lines += ["", "*Half-Day Sign-ups Today*", "_Not included today: this report could not read CWU Event registrations._",
+                  "", ("_Calls: ProspectBoss Calls Used for each ISA's assigned pond." if used is not None else "_Calls: ProspectBoss call logs for each ISA's assigned pond.") + "_"]
+        return "\n".join(lines)
     lines += ["", "*Half-Day Sign-ups Today* (ranked highest to lowest)"]
     lines += ranked(ups, "sign-up", "sign-ups")
     lines += ["", f"Total half-day sign-ups today: {sum(ups.values()):,}"]
