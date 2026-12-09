@@ -1,6 +1,5 @@
 """End-of-shift ISA report for Slack: calls per ISA (ProspectBoss, via that day's pond assignment) and
-half-day sign-ups per ISA (Eventbrite sign-ups by sign-up date, credited by promo code prefix, as in the
-ISA Masterfile). Read-only on every source.
+half-day sign-ups per ISA (CWU Event registrations since the 5 AM PT cut, credited by promo code owner). Read-only on every source.
 
 Inputs in data/<DAY>/:
   pb_used.json   {"bpond01": 790, ...}  from pb_used.py: ProspectBoss "CALLS USED" today (preferred; what ISAs report)
@@ -9,7 +8,9 @@ Inputs in data/<DAY>/:
   notes.json     ["Lily from bpond03 to bpond02 at 11:05 AM PT", ...]  the archive's Note column for DAY (optional);
                  any move note needs pb.json (pb_fetch.py DAY) so the pond's calls can be split by time
   roster.json    [{"name": "Rod Velasco", "promo": "CWRodV"}, ...]  ISA Masterfile 'Active ISAs' rows with Active = TRUE
-  signups.json   [["2026-11-03", "CWJamDRE"], ...]  ISA Masterfile 'EB Cache' columns D:E (Sign-up date, Promo code)
+  cwu.json       Club Wealth Reports get_huddle_v2(date=DAY+1, window "day", mode "live") as returned; optional key
+                 "_all_new_in_window" = get_registrations_summary(date=DAY+1, window "day")["new_in_window"]
+  cwu_owners.json  Club Wealth Reports list_owners(kind "isa") as returned (owner id -> main code)
   td.json        {"Jeff Napisa": 32860, ...}  Time Doctor tracked seconds for DAY (td_get_time_summary, ISA group,
                  groupBy user, timezone America/Los_Angeles). Optional: without it the TD part is left out.
 Usage: python3 isa_slack_report.py DAY            -> prints the message
@@ -33,7 +34,6 @@ def build(day):
     pb = json.load(open(d / "pb.json")) if (d / "pb.json").exists() else {}
     mapping = json.load(open(d / "mapping.json"))
     roster = json.load(open(d / "roster.json"))
-    signups = json.load(open(d / "signups.json"))
     alias = {k.lower(): v for k, v in CFG["name_alias"].items()}
 
     def who(first_name):
@@ -75,16 +75,31 @@ def build(day):
             else:
                 unassigned.append((pond, k, owner))
 
-    codes = sorted(((r["promo"].lower(), r["name"]) for r in roster if r.get("promo")), key=lambda x: -len(x[0]))
+    # Sign-ups (Tara, 2026-12-09): the ISAs now register leads on CWU's Event registration page
+    # (learning.clubwealth.com), not Eventbrite. cwu.json = Club Wealth Reports get_huddle_v2(date=DAY+1,
+    # window="day", mode="live"): new sign-ups since DAY's 5 AM PT cut, per code owner. cwu_owners.json =
+    # list_owners(kind="isa") gives each owner's main code, matched to the roster's PromoCode.
+    cwu = json.load(open(d / "cwu.json"))
+    blocks = cwu.get("blocks", cwu)
+    own = json.load(open(d / "cwu_owners.json")) if (d / "cwu_owners.json").exists() else {}
+    code_of = {o["id"]: (o.get("main_code") or "").lower() for o in own.get("owners", [])}
+    by_code = {r["promo"].lower(): r["name"] for r in roster if r.get("promo")}
+    norm = lambda s: " ".join((s or "").lower().split())
+    by_name = {norm(r["name"]): r["name"] for r in roster}
     ups = {r["name"]: 0 for r in roster}
-    for row in signups:
-        if len(row) < 2 or row[0] != day:
-            continue
-        p = row[1].lower()
-        for code, name in codes:
-            if p.startswith(code):
-                ups[name] += 1
-                break
+    not_on_roster, other_total = [], 0
+    for g in blocks.get("by_owner", []):
+        for row in g.get("rows", []):
+            n = int(row.get("new_in_window") or 0)
+            if g.get("group") != "ISAs":
+                other_total += n
+                continue
+            name = by_code.get(code_of.get(row.get("owner_id"), "")) or by_name.get(norm(row.get("name")))
+            if name in ups:
+                ups[name] += n
+            elif n:
+                not_on_roster.append((" ".join(row.get("name", "").split()), n))
+    total_cwu = cwu.get("_all_new_in_window")   # optional: get_registrations_summary total, to spot stops left out
 
     tdf = d / "td.json"
     td = json.load(open(tdf)) if (tdf.exists() and "--with-td" in sys.argv) else None   # Time Doctor hours shown with --with-td
@@ -124,8 +139,14 @@ def build(day):
         lines.append("_Pond moves today: " + "; ".join(f"{n} {f} → {t2} at {t.astimezone(moves.PT):%-I:%M %p} PT" for n, f, t2, t in mv) + " (calls split by time)_")
     lines += ["", "*Half-Day Sign-ups Today* (ranked highest to lowest)"]
     lines += ranked(ups, "sign-up", "sign-ups")
-    lines += ["", f"Total half-day sign-ups today: {sum(ups.values()):,}",
-              ("_Calls: ProspectBoss Calls Used for each ISA's assigned pond. Sign-ups:" if used is not None else "_Calls: ProspectBoss call logs for each ISA's assigned pond. Sign-ups:") + " Eventbrite sign-ups made today, credited by promo code, one per person per event (as in the ISA Masterfile)._"]
+    lines += ["", f"Total half-day sign-ups today: {sum(ups.values()):,}"]
+    if not_on_roster:
+        lines.append("_ISA codes not on the Active ISAs roster: " + ", ".join(f"{n} ({k:,})" for n, k in not_on_roster) + "_")
+    missing = (total_cwu - sum(ups.values()) - sum(k for _, k in not_on_roster) - other_total) if total_cwu is not None else 0
+    if missing > 0:
+        lines.append(f"_{missing:,} CWU sign-ups today are on stops outside the huddle list and are not split by ISA._")
+    lines += [
+              ("_Calls: ProspectBoss Calls Used for each ISA's assigned pond. Sign-ups:" if used is not None else "_Calls: ProspectBoss call logs for each ISA's assigned pond. Sign-ups:") + " CWU Event registrations (learning.clubwealth.com) made since 5 AM PT today, credited by promo code, one per person per event._"]
     return "\n".join(lines)
 
 

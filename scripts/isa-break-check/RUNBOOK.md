@@ -71,10 +71,17 @@ exists for TODAY, so read it during the run. The call-log count stays in the pri
    (Read-only: login + viewCallingGroups + getDiallingCount only. Never logout/refreshToken/remove/disconnectUsers.)
 3. Roster: `get_values` ISA Masterfile `'Active ISAs'!A1:I60`; rows with Active = TRUE →
    `data/DAY/roster.json` as `[{"name": <Time Doctor column>, "promo": <PromoCode>}]`.
-4. Wait until 3:20 PM PT so the Masterfile's 3:15 Eventbrite sync has run: `python3 wait_until.py 15:20`
-   (repeat until it prints READY; each call waits at most 8 minutes).
-5. Sign-ups: `get_values` ISA Masterfile `'EB Cache'!D1:E25000` (Sign-up date, Promo code). The result is large and
-   saved to a file; keep only rows whose date == DAY → `data/DAY/signups.json` as `[["DAY", "<promo>"], ...]`.
+4. Sign-ups come from CWU's Event registration page (learning.clubwealth.com), where the ISAs register the leads
+   (Tara, 2026-12-09: Eventbrite is no longer used for ISA sign-ups; do NOT read 'EB Cache' and do NOT wait for the
+   Eventbrite sync). Use the Club Wealth Reports connector, right before building the report (after 3:20 PM PT):
+   - `get_huddle_v2` with date = DAY + 1 day, window "day", mode "live". That window runs from DAY 5 AM PT (CWU's
+     daily cut) to now, so it covers the whole shift. Save the JSON exactly as returned to `data/DAY/cwu.json`.
+   - `get_registrations_summary` with date = DAY + 1 day, window "day"; add its `new_in_window` to cwu.json as the
+     key `"_all_new_in_window"` (python). Used only to flag sign-ups on stops the huddle leaves out.
+   - `list_owners` with kind "isa" → `data/DAY/cwu_owners.json` exactly as returned (owner id → main code; the
+     report matches it to the roster's PromoCode).
+   If the connector fails, do not post partial numbers; end with a note saying what failed.
+5. (removed: the old Eventbrite 'EB Cache' step)
 6. `python3 isa_slack_report.py DAY` and check it (the footer must say "ProspectBoss Calls Used").
 7. `python3 wait_until.py 15:30` until READY. Then check `conversations.history` for C0AJSBDT9AA since 12:00 PM PT
    today; if the bot already posted today's "Daily ISA Report", stop. Otherwise
