@@ -8,7 +8,7 @@ from PIL import Image
 src, out, title, sub = sys.argv[1:5]
 NAMES = {'0-previous-day-event': "Previous day's event", '1-upcoming': 'This week', '2-next-tour': 'Next Half-Day tour',
          '3-daily-sign-ups': 'Daily sign-ups', '4-who-brought-them-in': 'Who brought them in',
-         '5-campaign-codes': 'Campaign codes', '6-cwsocial27': 'CWSocial27', '2-upcoming-next-tour': 'Next tour'}
+         '5-campaign-codes': 'Campaign codes', '2-upcoming-next-tour': 'Next tour'}
 p = Presentation(); p.slide_width, p.slide_height = Inches(13.333), Inches(7.5)
 W, H = p.slide_width, p.slide_height
 s = p.slides.add_slide(p.slide_layouts[6])
