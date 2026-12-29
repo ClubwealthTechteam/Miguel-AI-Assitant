@@ -52,8 +52,9 @@ def pond_label(agent, group):
     g = re.sub(r'_B\d+$', '', g).replace('_', ' ').strip()
     return f'{n} {g}'.strip()
 
-# January Set 1 lists only (Miguel, 2026-12-29): PB group city code -> city in the Drive CSV names
-CITY_FILES = {'ATL': 'AtlantaGA', 'GRNVL': 'GreenvilleSC', 'CHAR': 'CharlotteNC', 'GRNBR': 'GreensboroNC', 'DURH': 'DurhamNC'}
+# January Set 1 + Set 2 lists only (Miguel, 2026-12-29): PB group city code -> city in the Drive CSV names
+CITY_FILES = {'ATL': 'AtlantaGA', 'GRNVL': 'GreenvilleSC', 'CHAR': 'CharlotteNC', 'GRNBR': 'GreensboroNC', 'DURH': 'DurhamNC',   # Set 1
+              'NASH': 'NashvilleTN', 'MURF': 'MurfreesboroTN', 'MOBI': 'MobileAL', 'BIRM': 'BirminghamAL'}                      # Set 2
 ALLOWED_REGIONS = set(CITY_FILES)
 
 def group_region(group):
@@ -79,7 +80,7 @@ def main():
     ap.add_argument('--keap-writes', action='store_true')
     ap.add_argument('--test-ids', default='')
     ap.add_argument('--list-phones', action='store_true')   # Keap read only: print {phone: name} for the Drive check, then exit
-    ap.add_argument('--drive', default='')                  # drive.json = {phone: [Set 1 csv titles that contain it]}
+    ap.add_argument('--drive', default='')                  # drive.json = {phone: [Set 1/Set 2 csv titles that contain it]}
     a = ap.parse_args()
     creds = json.load(open(a.creds))
     test_ids = [int(x) for x in a.test_ids.split(',') if x.strip()]
@@ -120,8 +121,8 @@ def main():
                             hit['note'] = 'Default group (likely added by an ISA) - not touched'
                             res['skipped'].append(f'{p["name"]} in {user}: Default group, not touched'); continue
                         if group_region(r.get('groupname')) not in ALLOWED_REGIONS:
-                            hit['note'] = 'Not a January Set 1 list (' + group_region(r.get('groupname')) + ') - not touched'
-                            res['skipped'].append(f'{p["name"]} in {user}: not a January Set 1 list, not touched'); continue
+                            hit['note'] = 'Not a January Set 1/2 list (' + group_region(r.get('groupname')) + ') - not touched'
+                            res['skipped'].append(f'{p["name"]} in {user}: not a January Set 1/2 list, not touched'); continue
                         if not name_ok(p['name'], hit['pb_name']):
                             hit['note'] = 'NAME MISMATCH (PB name: ' + hit['pb_name'] + ') - not touched, check by hand'
                             res['skipped'].append(f'{p["name"]} in {user}: name in PB is different, not touched'); continue
@@ -131,8 +132,8 @@ def main():
                             city = CITY_FILES.get(group_region(r.get('groupname')), '').lower()
                             files = [t for t in drive.get(ph, []) if city and city in t.lower()] if bm and int(bm.group(1)) == pn else []
                             if not files:
-                                hit['note'] = 'Not in the Set 1 Drive list for this city/pond - not touched, check by hand'
-                                res['skipped'].append(f'{p["name"]} in {user}: not in the Set 1 Drive list for this city/pond, not touched'); continue
+                                hit['note'] = 'Not in the January Drive list for this city/pond - not touched, check by hand'
+                                res['skipped'].append(f'{p["name"]} in {user}: not in the January Drive list for this city/pond, not touched'); continue
                             hit['drive'] = files[0]
                     time.sleep(0.15)
             # never call logout / remove / disconnectUsers: ISAs share these logins

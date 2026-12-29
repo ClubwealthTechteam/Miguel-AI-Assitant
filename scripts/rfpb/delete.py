@@ -28,7 +28,7 @@ def group_region(group):
     g = re.sub(r'^(\d{4}-\d{2}(-\d{2})?_)+(\d+_)?', '', g)       # older names, e.g. 2026-12-08_11_AZ_Conso_B02 -> AZ
     return (g.split('_')[0] if g else '').upper()
 ap = argparse.ArgumentParser(); ap.add_argument('--creds', required=True); ap.add_argument('--tasks', required=True); ap.add_argument('--out', required=True)
-ap.add_argument('--regions', default='ATL,GRNVL,CHAR,GRNBR,DURH')   # January Set 1 cities (Miguel, 2026-12-29)
+ap.add_argument('--regions', default='ATL,GRNVL,CHAR,GRNBR,DURH,NASH,MURF,MOBI,BIRM')   # January Set 1 + Set 2 cities (Miguel, 2026-12-29)
 a = ap.parse_args()
 REGIONS = {x.strip().upper() for x in a.regions.split(',') if x.strip()}
 creds = dict(json.load(open(a.creds))); tasks = json.load(open(a.tasks))

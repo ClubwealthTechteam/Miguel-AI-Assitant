@@ -21,7 +21,7 @@ W = max(int(sum(cw)) + 48, 1100); RH = 30; top = 110
 H = top + RH * (len(data) + 1) + 60
 img = Image.new('RGB', (W, H), 'white'); g = ImageDraw.Draw(img)
 g.text((24, 22), f'Remove from PB · list · updated {day}', font=title, fill='#1F3864')
-g.text((24, 62), f'{len(rows)} copies to delete in {len({r[1] for r in rows})} contacts (January Set 1 only). New contacts are added here until approved. React with the green check (Completed) on this message to approve.', font=sub, fill='#333')
+g.text((24, 62), f'{len(rows)} copies to delete in {len({r[1] for r in rows})} contacts (January Set 1 + 2 only). New contacts are added here until approved. React with the green check (Completed) on this message to approve.', font=sub, fill='#333')
 y = top; g.rectangle([24, y, W - 24, y + RH], fill='#1F3864'); x = 24
 for j, c in enumerate(cols): g.text((x + 12, y + 5), c, font=bold, fill='white'); x += cw[j]
 for i, r in enumerate(data):
