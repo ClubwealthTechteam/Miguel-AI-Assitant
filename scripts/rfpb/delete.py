@@ -21,8 +21,16 @@ def digits10(s):
     d = re.sub(r'\D', '', s or ''); return d[-10:] if len(d) >= 10 else None
 def row_phones(r):
     return {p for p in (digits10(str(r.get(k) or '')) for k in ['phonenumber'] + [f'alternatenumber{i}' for i in range(1, 11)]) if p}
+def group_region(group):
+    g = (group or '').strip()
+    m = re.match(r'^\d{6}-([A-Za-z]+)-([A-Za-z]{2})-', g)      # 2027 names, e.g. 270106-CHAR-NC-CON-B07 -> CHAR
+    if m: return m.group(1).upper()
+    g = re.sub(r'^(\d{4}-\d{2}(-\d{2})?_)+(\d+_)?', '', g)       # older names, e.g. 2026-12-08_11_AZ_Conso_B02 -> AZ
+    return (g.split('_')[0] if g else '').upper()
 ap = argparse.ArgumentParser(); ap.add_argument('--creds', required=True); ap.add_argument('--tasks', required=True); ap.add_argument('--out', required=True)
+ap.add_argument('--regions', default='ATL,GRNVL,CHAR,GRNBR,DURH')   # January Set 1 cities (Miguel, 2026-12-29)
 a = ap.parse_args()
+REGIONS = {x.strip().upper() for x in a.regions.split(',') if x.strip()}
 creds = dict(json.load(open(a.creds))); tasks = json.load(open(a.tasks))
 today = datetime.date.today().isoformat(); fails = 0; out = []
 for pond in sorted({t['pond'] for t in tasks}):
@@ -42,8 +50,7 @@ for pond in sorted({t['pond'] for t in tasks}):
         match = [r for r in ((d.get('data') or {}).get('data') or []) if r.get('id') == int(t['pb_id'])]
         if not match: out.append({**t, 'result': 'Already gone'}); continue
         r = match[0]
-        g = re.sub(r'^(\d{4}-\d{2}(-\d{2})?_)+(\d+_)?', '', r.get('groupname') or '')
-        if str(t['phone']) not in row_phones(r) or (r.get('groupname') or '').strip().lower() in ('', 'default') or g.split('_')[0].upper() not in ('AZ',):
+        if str(t['phone']) not in row_phones(r) or (r.get('groupname') or '').strip().lower() in ('', 'default') or group_region(r.get('groupname')) not in REGIONS:
             out.append({**t, 'result': 'Not deleted (contact changed since review)'}); continue
         c2, d2 = curl('DELETE', PB + f"deleteContact/{r['id']}", None, H)
         time.sleep(1.5)

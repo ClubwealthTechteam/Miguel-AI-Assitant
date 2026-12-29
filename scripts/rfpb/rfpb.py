@@ -46,14 +46,21 @@ def keap_holders(test_ids):
 def pond_label(agent, group):
     n = re.sub(r'\D', '', agent or '')
     n = f'{int(n):02d}' if n else '??'
-    g = re.sub(r'^(\d{4}-\d{2}(-\d{2})?_)+(\d+_)?', '', group or '')
+    g = (group or '').strip()
+    if re.match(r'^\d{6}-', g): g = g[7:].replace('-', '_')     # 270106-CHAR-NC-CON-B07 -> CHAR_NC_CON_B07
+    g = re.sub(r'^(\d{4}-\d{2}(-\d{2})?_)+(\d+_)?', '', g)
     g = re.sub(r'_B\d+$', '', g).replace('_', ' ').strip()
     return f'{n} {g}'.strip()
 
-ALLOWED_REGIONS = {'AZ'}   # only the AZ lists (Arizona tour), never other states
+# January Set 1 lists only (Miguel, 2026-12-29): PB group city code -> city in the Drive CSV names
+CITY_FILES = {'ATL': 'AtlantaGA', 'GRNVL': 'GreenvilleSC', 'CHAR': 'CharlotteNC', 'GRNBR': 'GreensboroNC', 'DURH': 'DurhamNC'}
+ALLOWED_REGIONS = set(CITY_FILES)
 
 def group_region(group):
-    g = re.sub(r'^(\d{4}-\d{2}(-\d{2})?_)+(\d+_)?', '', group or '')
+    g = (group or '').strip()
+    m = re.match(r'^\d{6}-([A-Za-z]+)-([A-Za-z]{2})-', g)      # 2027 names, e.g. 270106-CHAR-NC-CON-B07 -> CHAR
+    if m: return m.group(1).upper()
+    g = re.sub(r'^(\d{4}-\d{2}(-\d{2})?_)+(\d+_)?', '', g)       # older names, e.g. 2026-12-08_11_AZ_Conso_B02 -> AZ
     return (g.split('_')[0] if g else '').upper()
 
 def name_ok(keap_name, pb_name):
@@ -72,7 +79,7 @@ def main():
     ap.add_argument('--keap-writes', action='store_true')
     ap.add_argument('--test-ids', default='')
     ap.add_argument('--list-phones', action='store_true')   # Keap read only: print {phone: name} for the Drive check, then exit
-    ap.add_argument('--drive', default='')                  # drive.json = {phone: [AZ csv titles that contain it]}
+    ap.add_argument('--drive', default='')                  # drive.json = {phone: [Set 1 csv titles that contain it]}
     a = ap.parse_args()
     creds = json.load(open(a.creds))
     test_ids = [int(x) for x in a.test_ids.split(',') if x.strip()]
@@ -113,17 +120,19 @@ def main():
                             hit['note'] = 'Default group (likely added by an ISA) - not touched'
                             res['skipped'].append(f'{p["name"]} in {user}: Default group, not touched'); continue
                         if group_region(r.get('groupname')) not in ALLOWED_REGIONS:
-                            hit['note'] = 'Not an AZ list (' + group_region(r.get('groupname')) + ') - not touched'
-                            res['skipped'].append(f'{p["name"]} in {user}: not an AZ list, not touched'); continue
+                            hit['note'] = 'Not a January Set 1 list (' + group_region(r.get('groupname')) + ') - not touched'
+                            res['skipped'].append(f'{p["name"]} in {user}: not a January Set 1 list, not touched'); continue
                         if not name_ok(p['name'], hit['pb_name']):
                             hit['note'] = 'NAME MISMATCH (PB name: ' + hit['pb_name'] + ') - not touched, check by hand'
                             res['skipped'].append(f'{p["name"]} in {user}: name in PB is different, not touched'); continue
                         if drive is not None:
                             pn = int(re.sub(r'\D', '', user) or 0)
-                            files = [t for t in drive.get(ph, []) if int((re.search(r'_ALL_(\d+)', t) or [0, -1])[1]) == pn]
+                            bm = re.search(r'-B(\d+)$', (r.get('groupname') or '').strip())   # PB name B## = the pond it was uploaded to
+                            city = CITY_FILES.get(group_region(r.get('groupname')), '').lower()
+                            files = [t for t in drive.get(ph, []) if city and city in t.lower()] if bm and int(bm.group(1)) == pn else []
                             if not files:
-                                hit['note'] = 'Not in the AZ Drive list for this pond - not touched, check by hand'
-                                res['skipped'].append(f'{p["name"]} in {user}: not in the AZ Drive list for this pond, not touched'); continue
+                                hit['note'] = 'Not in the Set 1 Drive list for this city/pond - not touched, check by hand'
+                                res['skipped'].append(f'{p["name"]} in {user}: not in the Set 1 Drive list for this city/pond, not touched'); continue
                             hit['drive'] = files[0]
                     time.sleep(0.15)
             # never call logout / remove / disconnectUsers: ISAs share these logins
